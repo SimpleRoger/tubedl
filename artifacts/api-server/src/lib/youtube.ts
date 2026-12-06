@@ -1,4 +1,5 @@
 import { logger } from "./logger";
+import { isTypeBeatTitle } from "./type-beat";
 
 const YOUTUBE_API_BASE = "https://www.googleapis.com/youtube/v3";
 
@@ -253,27 +254,29 @@ export async function fetchPopularVideos(
     }
   }
 
-  return searchData.items.map((item) => {
-    const videoId = item.id.videoId;
-    const stats = statsMap.get(videoId) ?? {};
-    const thumbnail =
-      item.snippet.thumbnails?.medium?.url ??
-      item.snippet.thumbnails?.default?.url ??
-      `https://img.youtube.com/vi/${videoId}/mqdefault.jpg`;
+  return searchData.items
+    .map((item) => {
+      const videoId = item.id.videoId;
+      const stats = statsMap.get(videoId) ?? {};
+      const thumbnail =
+        item.snippet.thumbnails?.medium?.url ??
+        item.snippet.thumbnails?.default?.url ??
+        `https://img.youtube.com/vi/${videoId}/mqdefault.jpg`;
 
-    return {
-      videoId,
-      title: decodeHtml(item.snippet.title),
-      description: item.snippet.description,
-      thumbnailUrl: thumbnail,
-      publishedAt: new Date(item.snippet.publishedAt),
-      viewCount: stats.viewCount ?? null,
-      channelId,
-      channelName,
-      channelThumbnailUrl,
-      duration: stats.duration ?? null,
-    };
-  });
+      return {
+        videoId,
+        title: decodeHtml(item.snippet.title),
+        description: item.snippet.description,
+        thumbnailUrl: thumbnail,
+        publishedAt: new Date(item.snippet.publishedAt),
+        viewCount: stats.viewCount ?? null,
+        channelId,
+        channelName,
+        channelThumbnailUrl,
+        duration: stats.duration ?? null,
+      };
+    })
+    .filter((v) => isTypeBeatTitle(v.title));
 }
 
 export async function fetchRecentVideos(
@@ -338,27 +341,29 @@ export async function fetchRecentVideos(
     }
   }
 
-  return searchData.items.map((item) => {
-    const videoId = item.id.videoId;
-    const stats = statsMap.get(videoId) ?? {};
-    const thumbnail =
-      item.snippet.thumbnails?.medium?.url ??
-      item.snippet.thumbnails?.default?.url ??
-      `https://img.youtube.com/vi/${videoId}/mqdefault.jpg`;
+  return searchData.items
+    .map((item) => {
+      const videoId = item.id.videoId;
+      const stats = statsMap.get(videoId) ?? {};
+      const thumbnail =
+        item.snippet.thumbnails?.medium?.url ??
+        item.snippet.thumbnails?.default?.url ??
+        `https://img.youtube.com/vi/${videoId}/mqdefault.jpg`;
 
-    return {
-      videoId,
-      title: decodeHtml(item.snippet.title),
-      description: item.snippet.description,
-      thumbnailUrl: thumbnail,
-      publishedAt: new Date(item.snippet.publishedAt),
-      viewCount: stats.viewCount ?? null,
-      channelId,
-      channelName,
-      channelThumbnailUrl,
-      duration: stats.duration ?? null,
-    };
-  });
+      return {
+        videoId,
+        title: decodeHtml(item.snippet.title),
+        description: item.snippet.description,
+        thumbnailUrl: thumbnail,
+        publishedAt: new Date(item.snippet.publishedAt),
+        viewCount: stats.viewCount ?? null,
+        channelId,
+        channelName,
+        channelThumbnailUrl,
+        duration: stats.duration ?? null,
+      };
+    })
+    .filter((v) => isTypeBeatTitle(v.title));
 }
 
 export interface YouTubeVideoSearchResult {

@@ -3,6 +3,7 @@ import { eq } from "drizzle-orm";
 import { db, channelsTable } from "@workspace/db";
 import { ListVideosQueryParams, ListVideosResponse } from "@workspace/api-zod";
 import { fetchRecentVideos, fetchPopularVideos, getApiKey } from "../lib/youtube";
+import { isTypeBeatTitle } from "../lib/type-beat";
 
 const YOUTUBE_API_BASE = "https://www.googleapis.com/youtube/v3";
 
@@ -68,10 +69,15 @@ router.get("/videos/search", async (req, res): Promise<void> => {
   const maxResults = Math.min(Number(req.query.maxResults ?? 20), 50);
   const apiKey = getApiKey();
 
+  // tubedl only serves type beats — bias the query so YouTube's own ranking
+  // does the heavy lifting, then hard-filter the titles below as a guarantee.
+  const effectiveQuery = isTypeBeatTitle(q) ? q : `${q} type beat`;
+
   // Search — request extra results because we'll filter out Shorts (<= 60s)
-  const fetchCount = Math.min(maxResults * 2, 50);
+  // and anything that isn't actually a type beat.
+  const fetchCount = Math.min(maxResults * 3, 50);
   const searchUrl =
-    `${YOUTUBE_API_BASE}/search?part=snippet&type=video&q=${encodeURIComponent(q)}` +
+    `${YOUTUBE_API_BASE}/search?part=snippet&type=video&q=${encodeURIComponent(effectiveQuery)}` +
     `&maxResults=${fetchCount}&key=${apiKey}`;
   const searchResp = await fetch(searchUrl);
   if (!searchResp.ok) {
@@ -140,8 +146,8 @@ router.get("/videos/search", async (req, res): Promise<void> => {
         viewCount: d?.viewCount ?? null,
       };
     })
-    // Filter out Shorts (≤ 60 seconds)
-    .filter((v) => parseDurationSec(v.duration) > 60)
+    // Filter out Shorts (≤ 60 seconds) and anything that isn't a type beat
+    .filter((v) => parseDurationSec(v.duration) > 60 && isTypeBeatTitle(v.title))
     .slice(0, maxResults);
 
   res.json(results);

@@ -8,6 +8,7 @@ import { logger } from "../lib/logger";
 import { getYtdlpBin, YTDLP_CACHE_DIR, FFMPEG_DIR, ffmpegArgs, cookieArgs } from "../lib/ytdlp";
 import { analyzeAudioFile, filenamePrefix, fetchTagsFromMetadata, type AudioAnalysis } from "../lib/audio-analysis";
 import { tunelioEnabled, tunelioCreate, downloadTunnelUrl } from "../lib/tunelio";
+import { isTypeBeatTitle } from "../lib/type-beat";
 
 const router: IRouter = Router();
 
@@ -335,12 +336,36 @@ async function runDownload(
   job.error = friendlyError(lastErr?.message ?? "Download failed");
 }
 
+// ── Type-beat gate ───────────────────────────────────────────────────────────
+// The client-supplied `title` can't be trusted (devtools/direct API calls can
+// send anything), so re-check the real YouTube title server-side via oEmbed
+// (no API key / quota needed) before a download is allowed to start.
+async function fetchRealTitle(videoId: string): Promise<string | null> {
+  try {
+    const oembedUrl = `https://www.youtube.com/oembed?url=${encodeURIComponent(
+      `https://www.youtube.com/watch?v=${videoId}`,
+    )}&format=json`;
+    const resp = await fetch(oembedUrl);
+    if (!resp.ok) return null;
+    const data = (await resp.json()) as { title?: string };
+    return data.title ?? null;
+  } catch {
+    return null;
+  }
+}
+
 // ── Routes ───────────────────────────────────────────────────────────────────
 
 router.post("/video-download", async (req: Request, res: Response): Promise<void> => {
   const { videoId, title, format, startTime, endTime } = req.body ?? {};
   if (!videoId || typeof videoId !== "string") {
     res.status(400).json({ error: "videoId is required" });
+    return;
+  }
+
+  const realTitle = await fetchRealTitle(videoId);
+  if (!isTypeBeatTitle(realTitle)) {
+    res.status(403).json({ error: "Only type beat videos can be downloaded." });
     return;
   }
 
