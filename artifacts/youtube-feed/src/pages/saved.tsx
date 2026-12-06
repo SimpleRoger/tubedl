@@ -85,6 +85,7 @@ export default function Saved() {
             onClose={() => setSelectedVideo(null)}
             isSaved={savedIds.has(selectedVideo.videoId)}
             onToggleSave={toggleSave}
+            onSelectVideo={setSelectedVideo}
           />
         )}
       </AnimatePresence>

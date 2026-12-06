@@ -1,12 +1,13 @@
 import { useState, useEffect } from "react";
 import {
   Download, Scissors, Film, Music2, X, Loader2,
-  AlertCircle, CheckCircle, ExternalLink, Clock, Eye, Bookmark,
+  AlertCircle, CheckCircle, ExternalLink, Clock, Eye, Bookmark, Sparkles,
 } from "lucide-react";
 import { motion, AnimatePresence } from "framer-motion";
 import { formatViews, formatDuration } from "../lib/utils";
 import { useVideoDownload, type DlFormat } from "../hooks/use-video-download";
 import { formatDistanceToNow } from "date-fns";
+import { customFetch } from "@workspace/api-client-react";
 import type { Video } from "@workspace/api-client-react";
 
 interface DownloadModalProps {
@@ -14,14 +15,28 @@ interface DownloadModalProps {
   onClose: () => void;
   isSaved?: boolean;
   onToggleSave?: (video: Video) => void;
+  onSelectVideo?: (video: Video) => void;
 }
 
-export function DownloadModal({ video, onClose, isSaved, onToggleSave }: DownloadModalProps) {
+export function DownloadModal({ video, onClose, isSaved, onToggleSave, onSelectVideo }: DownloadModalProps) {
   const [format, setFormat] = useState<DlFormat>("mp4");
   const [clipMode, setClipMode] = useState(false);
   const [startTime, setStartTime] = useState("");
   const [endTime, setEndTime] = useState("");
+  const [similar, setSimilar] = useState<Video[]>([]);
+  const [isLoadingSimilar, setIsLoadingSimilar] = useState(false);
   const { state: dlState, start: startDownload, reset: resetDownload } = useVideoDownload();
+
+  useEffect(() => {
+    setSimilar([]);
+    setIsLoadingSimilar(true);
+    customFetch<Video[]>(
+      `/api/videos/${encodeURIComponent(video.videoId)}/similar?title=${encodeURIComponent(video.title)}&maxResults=10`,
+    )
+      .then(setSimilar)
+      .catch(() => setSimilar([]))
+      .finally(() => setIsLoadingSimilar(false));
+  }, [video.videoId, video.title]);
 
   useEffect(() => {
     resetDownload();
@@ -148,6 +163,42 @@ export function DownloadModal({ video, onClose, isSaved, onToggleSave }: Downloa
               Open on YouTube
             </a>
           </div>
+
+          {/* Similar beats */}
+          {(isLoadingSimilar || similar.length > 0) && (
+            <div className="px-4 pb-4 space-y-2.5">
+              <p className="text-[11px] font-bold uppercase tracking-widest text-text-muted flex items-center gap-1.5">
+                <Sparkles className="w-3.5 h-3.5" />Similar beats
+              </p>
+              {isLoadingSimilar ? (
+                <div className="flex items-center gap-2 text-xs text-text-muted py-2">
+                  <Loader2 className="w-3.5 h-3.5 animate-spin" />Finding similar beats…
+                </div>
+              ) : (
+                <div className="space-y-1.5 max-h-72 overflow-y-auto pr-1">
+                  {similar.map((v) => (
+                    <button
+                      key={v.videoId}
+                      onClick={() => onSelectVideo?.(v)}
+                      className="w-full flex items-center gap-2.5 p-1.5 rounded-lg hover:bg-surface-hover transition-colors text-left group/sim"
+                    >
+                      <img
+                        src={v.thumbnailUrl}
+                        alt={v.title}
+                        className="w-16 h-10 object-cover rounded-md shrink-0 bg-background"
+                      />
+                      <div className="min-w-0">
+                        <p className="text-xs font-semibold text-text-main line-clamp-2 leading-snug group-hover/sim:text-primary transition-colors">
+                          {v.title}
+                        </p>
+                        <p className="text-[11px] text-text-muted truncate mt-0.5">{v.channelName}</p>
+                      </div>
+                    </button>
+                  ))}
+                </div>
+              )}
+            </div>
+          )}
         </div>
 
         {/* ── Right: Download Panel ── */}

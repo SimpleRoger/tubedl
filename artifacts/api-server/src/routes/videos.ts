@@ -243,4 +243,93 @@ router.get("/channel-videos", async (req, res): Promise<void> => {
   res.json({ channel, videos });
 });
 
+// ── Similar beats ────────────────────────────────────────────────────────────
+// Given a video's own title (already containing "type beat"), search for
+// other type beats with overlapping artist/style keywords. Query/response
+// shape mirrors "/videos/search" so the frontend can reuse the same Video[]
+// rendering path.
+router.get("/videos/:videoId/similar", async (req, res): Promise<void> => {
+  const { videoId } = req.params;
+  const title = typeof req.query.title === "string" ? req.query.title.trim() : "";
+  if (!title) { res.json([]); return; }
+
+  const apiKey = getApiKey();
+  const maxResults = Math.min(Number(req.query.maxResults ?? 12), 25);
+  const fetchCount = Math.min(maxResults * 3, 50);
+
+  const searchUrl =
+    `${YOUTUBE_API_BASE}/search?part=snippet&type=video&q=${encodeURIComponent(`${title} type beat`)}` +
+    `&maxResults=${fetchCount}&key=${apiKey}`;
+  const searchResp = await fetch(searchUrl);
+  if (!searchResp.ok) {
+    res.status(502).json({ error: `YouTube API error: ${searchResp.status}` });
+    return;
+  }
+  const searchData = (await searchResp.json()) as {
+    items?: Array<{
+      id: { videoId: string };
+      snippet: {
+        title: string;
+        channelId: string;
+        channelTitle: string;
+        description: string;
+        publishedAt: string;
+        thumbnails?: { medium?: { url: string }; default?: { url: string } };
+      };
+    }>;
+  };
+
+  const items = (searchData.items ?? []).filter((i) => i.id.videoId !== videoId);
+  if (!items.length) { res.json([]); return; }
+
+  const ids = items.map((i) => i.id.videoId).join(",");
+  const detailUrl =
+    `${YOUTUBE_API_BASE}/videos?part=contentDetails,statistics&id=${encodeURIComponent(ids)}&key=${apiKey}`;
+  const detailMap = new Map<string, { duration: string | null; viewCount: string | null }>();
+
+  const detailResp = await fetch(detailUrl);
+  if (detailResp.ok) {
+    const detailData = (await detailResp.json()) as {
+      items?: Array<{ id: string; contentDetails: { duration: string }; statistics: { viewCount: string } }>;
+    };
+    for (const item of detailData.items ?? []) {
+      detailMap.set(item.id, {
+        duration: item.contentDetails?.duration ?? null,
+        viewCount: item.statistics?.viewCount ?? null,
+      });
+    }
+  }
+
+  function parseDurationSecLocal(iso: string | null | undefined): number {
+    if (!iso) return Infinity;
+    const m = iso.match(/PT(?:(\d+)H)?(?:(\d+)M)?(?:(\d+)S)?/);
+    if (!m) return Infinity;
+    return (Number(m[1] ?? 0) * 3600) + (Number(m[2] ?? 0) * 60) + Number(m[3] ?? 0);
+  }
+
+  const results = items
+    .map((item) => {
+      const d = detailMap.get(item.id.videoId);
+      return {
+        videoId: item.id.videoId,
+        title: decodeHtml(item.snippet.title),
+        description: item.snippet.description ?? "",
+        thumbnailUrl:
+          item.snippet.thumbnails?.medium?.url ??
+          item.snippet.thumbnails?.default?.url ??
+          `https://i.ytimg.com/vi/${item.id.videoId}/mqdefault.jpg`,
+        publishedAt: item.snippet.publishedAt ?? "",
+        channelId: item.snippet.channelId ?? "",
+        channelName: decodeHtml(item.snippet.channelTitle ?? ""),
+        channelThumbnailUrl: null,
+        duration: d?.duration ?? null,
+        viewCount: d?.viewCount ?? null,
+      };
+    })
+    .filter((v) => parseDurationSecLocal(v.duration) > 60 && isTypeBeatTitle(v.title))
+    .slice(0, maxResults);
+
+  res.json(results);
+});
+
 export default router;
