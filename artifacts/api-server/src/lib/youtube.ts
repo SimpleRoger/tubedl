@@ -3,7 +3,7 @@ import { isTypeBeatTitle } from "./type-beat";
 
 const YOUTUBE_API_BASE = "https://www.googleapis.com/youtube/v3";
 
-function decodeHtml(str: string): string {
+export function decodeHtml(str: string): string {
   return str
     .replace(/&#(\d+);/g, (_, code) => String.fromCharCode(Number(code)))
     .replace(/&#x([\da-fA-F]+);/g, (_, hex) => String.fromCharCode(parseInt(hex, 16)))

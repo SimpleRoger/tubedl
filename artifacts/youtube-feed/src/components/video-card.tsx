@@ -1,4 +1,5 @@
 import { formatDistanceToNow } from "date-fns";
+import { Link } from "wouter";
 import { Play, Bookmark, Music2, Loader2, AlertCircle } from "lucide-react";
 import type { Video, Mp3ExtractionState } from "@workspace/api-client-react";
 import { formatViews, formatDuration } from "../lib/utils";
@@ -112,17 +113,24 @@ export function VideoCard({
 
       {/* Metadata */}
       <div className="flex gap-3 items-start pr-2">
-        {video.channelThumbnailUrl ? (
-          <img
-            src={video.channelThumbnailUrl}
-            alt={video.channelName}
-            className="w-9 h-9 rounded-full object-cover bg-surface-hover shadow-md border border-border shrink-0 pt-0.5"
-          />
-        ) : (
-          <div className="w-9 h-9 rounded-full bg-surface-hover flex items-center justify-center text-xs font-bold text-text-muted border border-border shrink-0 mt-0.5">
-            {video.channelName.charAt(0).toUpperCase()}
-          </div>
-        )}
+        <Link
+          href={`/channel/${video.channelId}`}
+          onClick={(e) => e.stopPropagation()}
+          className="shrink-0"
+          title={`See all of ${video.channelName}'s type beats`}
+        >
+          {video.channelThumbnailUrl ? (
+            <img
+              src={video.channelThumbnailUrl}
+              alt={video.channelName}
+              className="w-9 h-9 rounded-full object-cover bg-surface-hover shadow-md border border-border hover:border-primary/60 transition-colors pt-0.5"
+            />
+          ) : (
+            <div className="w-9 h-9 rounded-full bg-surface-hover flex items-center justify-center text-xs font-bold text-text-muted border border-border hover:border-primary/60 transition-colors mt-0.5">
+              {video.channelName.charAt(0).toUpperCase()}
+            </div>
+          )}
+        </Link>
 
         <div className="flex flex-col min-w-0">
           <h3
@@ -132,7 +140,13 @@ export function VideoCard({
             {video.title}
           </h3>
           <div className="text-text-muted text-xs sm:text-sm mt-1.5 flex flex-col gap-0.5">
-            <span className="font-medium line-clamp-1">{video.channelName}</span>
+            <Link
+              href={`/channel/${video.channelId}`}
+              onClick={(e) => e.stopPropagation()}
+              className="font-medium line-clamp-1 hover:text-primary transition-colors w-fit"
+            >
+              {video.channelName}
+            </Link>
             <div className="flex items-center gap-1.5 whitespace-nowrap text-[13px]">
               {video.viewCount && <span>{formatViews(video.viewCount)} views</span>}
               {video.viewCount && <span className="w-1 h-1 rounded-full bg-text-muted/40 shrink-0" />}

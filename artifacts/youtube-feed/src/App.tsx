@@ -3,6 +3,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import Home from "./pages/home";
 import Saved from "./pages/saved";
 import Channels from "./pages/channels";
+import Channel from "./pages/channel";
 import SingAlong from "./pages/sing-along";
 
 const queryClient = new QueryClient({
@@ -21,6 +22,7 @@ function Router() {
       <Route path="/" component={Home} />
       <Route path="/saved" component={Saved} />
       <Route path="/channels" component={Channels} />
+      <Route path="/channel/:channelId" component={Channel} />
       <Route path="/sing" component={SingAlong} />
       <Route>
         <div className="min-h-screen bg-background flex flex-col items-center justify-center text-center p-4">
