@@ -169,15 +169,18 @@ router.get("/channel-videos", async (req, res): Promise<void> => {
   }
 
   const apiKey = getApiKey();
+  const pageToken = typeof req.query.pageToken === "string" ? req.query.pageToken : "";
   const searchUrl =
     `${YOUTUBE_API_BASE}/search?part=snippet&channelId=${encodeURIComponent(channelId)}` +
-    `&type=video&order=date&maxResults=50&key=${apiKey}`;
+    `&type=video&order=date&maxResults=50&key=${apiKey}` +
+    (pageToken ? `&pageToken=${encodeURIComponent(pageToken)}` : "");
   const searchResp = await fetch(searchUrl);
   if (!searchResp.ok) {
     res.status(502).json({ error: `YouTube API error: ${searchResp.status}` });
     return;
   }
   const searchData = (await searchResp.json()) as {
+    nextPageToken?: string;
     items?: Array<{
       id: { videoId: string };
       snippet: {
@@ -190,7 +193,7 @@ router.get("/channel-videos", async (req, res): Promise<void> => {
   };
 
   if (!searchData.items?.length) {
-    res.json({ channel, videos: [] });
+    res.json({ channel, videos: [], nextPageToken: searchData.nextPageToken ?? null });
     return;
   }
 
@@ -240,7 +243,7 @@ router.get("/channel-videos", async (req, res): Promise<void> => {
     })
     .filter((v) => parseDurationSecLocal(v.duration) > 60 && isTypeBeatTitle(v.title));
 
-  res.json({ channel, videos });
+  res.json({ channel, videos, nextPageToken: searchData.nextPageToken ?? null });
 });
 
 // ── Similar beats ────────────────────────────────────────────────────────────

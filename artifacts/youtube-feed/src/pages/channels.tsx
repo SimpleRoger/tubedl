@@ -17,10 +17,11 @@ import {
   getSearchChannelsQueryKey,
 } from "@workspace/api-client-react";
 import type { Video, ChannelSearchResult } from "@workspace/api-client-react";
+import { useVideoModal } from "../hooks/use-video-modal";
 
 export default function Channels() {
   const queryClient = useQueryClient();
-  const [selectedVideo, setSelectedVideo] = useState<Video | null>(null);
+  const { selectedVideo, open, selectRelated, goBack, close, canGoBack } = useVideoModal();
   const [channelQuery, setChannelQuery] = useState("");
   const [debouncedQuery, setDebouncedQuery] = useState("");
 
@@ -167,7 +168,7 @@ export default function Channels() {
               >
                 <VideoCard
                   video={video}
-                  onClick={setSelectedVideo}
+                  onClick={open}
                   isSaved={savedIds.has(video.videoId)}
                   onToggleSave={toggleSave}
                 />
@@ -182,10 +183,12 @@ export default function Channels() {
           <DownloadModal
             key={selectedVideo.videoId}
             video={selectedVideo}
-            onClose={() => setSelectedVideo(null)}
+            onClose={close}
             isSaved={savedIds.has(selectedVideo.videoId)}
             onToggleSave={toggleSave}
-            onSelectVideo={setSelectedVideo}
+            onSelectVideo={selectRelated}
+            onBack={goBack}
+            canGoBack={canGoBack}
           />
         )}
       </AnimatePresence>

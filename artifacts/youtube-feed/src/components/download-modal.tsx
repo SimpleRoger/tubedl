@@ -1,7 +1,8 @@
 import { useState, useEffect } from "react";
+import { Link } from "wouter";
 import {
-  Download, Scissors, Film, Music2, X, Loader2,
-  AlertCircle, CheckCircle, ExternalLink, Clock, Eye, Bookmark, Sparkles,
+  Download, Scissors, Film, Music2, X, Loader2, ArrowLeft,
+  AlertCircle, CheckCircle, ExternalLink, Clock, Eye, Bookmark, Sparkles, ChevronDown,
 } from "lucide-react";
 import { motion, AnimatePresence } from "framer-motion";
 import { formatViews, formatDuration } from "../lib/utils";
@@ -16,15 +17,20 @@ interface DownloadModalProps {
   isSaved?: boolean;
   onToggleSave?: (video: Video) => void;
   onSelectVideo?: (video: Video) => void;
+  onBack?: () => void;
+  canGoBack?: boolean;
 }
 
-export function DownloadModal({ video, onClose, isSaved, onToggleSave, onSelectVideo }: DownloadModalProps) {
+export function DownloadModal({
+  video, onClose, isSaved, onToggleSave, onSelectVideo, onBack, canGoBack,
+}: DownloadModalProps) {
   const [format, setFormat] = useState<DlFormat>("mp4");
   const [clipMode, setClipMode] = useState(false);
   const [startTime, setStartTime] = useState("");
   const [endTime, setEndTime] = useState("");
   const [similar, setSimilar] = useState<Video[]>([]);
   const [isLoadingSimilar, setIsLoadingSimilar] = useState(false);
+  const [showFullDescription, setShowFullDescription] = useState(false);
   const { state: dlState, start: startDownload, reset: resetDownload } = useVideoDownload();
 
   useEffect(() => {
@@ -44,6 +50,7 @@ export function DownloadModal({ video, onClose, isSaved, onToggleSave, onSelectV
     setStartTime("");
     setEndTime("");
     setFormat("mp4");
+    setShowFullDescription(false);
   }, [video.videoId, resetDownload]);
 
   useEffect(() => {
@@ -99,6 +106,17 @@ export function DownloadModal({ video, onClose, isSaved, onToggleSave, onSelectV
         transition={{ type: "spring", damping: 28, stiffness: 320 }}
         className="relative z-10 w-full max-w-5xl max-h-[92vh] flex flex-col lg:flex-row bg-surface border border-border rounded-2xl overflow-hidden shadow-[0_32px_80px_-16px_rgba(0,0,0,0.7)]"
       >
+        {/* Back button — return to the video you came from */}
+        {canGoBack && onBack && (
+          <button
+            onClick={onBack}
+            title="Back"
+            className="absolute top-3 left-3 z-20 p-1.5 rounded-full bg-black/50 text-white/70 hover:text-white hover:bg-black/80 transition-colors backdrop-blur-sm"
+          >
+            <ArrowLeft className="w-5 h-5" />
+          </button>
+        )}
+
         {/* Close button */}
         <button
           onClick={onClose}
@@ -137,7 +155,12 @@ export function DownloadModal({ video, onClose, isSaved, onToggleSave, onSelectV
           <div className="p-4 space-y-2">
             <h2 className="text-text-main font-bold text-base leading-snug">{video.title}</h2>
             <div className="flex items-center gap-2 flex-wrap text-xs text-text-muted">
-              <span className="font-semibold text-text-main/80">{video.channelName}</span>
+              <Link
+                href={`/channel/${video.channelId}`}
+                className="font-semibold text-text-main/80 hover:text-primary transition-colors"
+              >
+                {video.channelName}
+              </Link>
               {video.viewCount && (
                 <>
                   <span>·</span>
@@ -162,6 +185,26 @@ export function DownloadModal({ video, onClose, isSaved, onToggleSave, onSelectV
               <ExternalLink className="w-3 h-3" />
               Open on YouTube
             </a>
+
+            {/* Description */}
+            {video.description && (
+              <div className="pt-1">
+                <p
+                  className={`text-xs text-text-muted whitespace-pre-line leading-relaxed ${
+                    showFullDescription ? "" : "line-clamp-3"
+                  }`}
+                >
+                  {video.description}
+                </p>
+                <button
+                  onClick={() => setShowFullDescription((p) => !p)}
+                  className="inline-flex items-center gap-1 text-xs font-semibold text-primary hover:text-primary-hover transition-colors mt-1"
+                >
+                  {showFullDescription ? "Show less" : "Show more"}
+                  <ChevronDown className={`w-3 h-3 transition-transform ${showFullDescription ? "rotate-180" : ""}`} />
+                </button>
+              </div>
+            )}
           </div>
 
           {/* Similar beats */}

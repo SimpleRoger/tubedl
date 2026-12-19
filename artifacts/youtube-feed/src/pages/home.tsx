@@ -7,6 +7,7 @@ import { DownloadModal } from "../components/download-modal";
 import { Header } from "../components/header";
 import { customFetch, useSavedVideos } from "@workspace/api-client-react";
 import type { Video } from "@workspace/api-client-react";
+import { useVideoModal } from "../hooks/use-video-modal";
 
 export default function Home() {
   const [query, setQuery] = useState("");
@@ -15,7 +16,7 @@ export default function Home() {
   const [isSearching, setIsSearching] = useState(false);
   const [searchError, setSearchError] = useState<string | null>(null);
   const [hasSearched, setHasSearched] = useState(false);
-  const [selectedVideo, setSelectedVideo] = useState<Video | null>(null);
+  const { selectedVideo, open, selectRelated, goBack, close, canGoBack } = useVideoModal();
   const inputRef = useRef<HTMLInputElement>(null);
 
   const { savedIds, toggleSave } = useSavedVideos();
@@ -159,7 +160,7 @@ export default function Home() {
                 >
                   <VideoCard
                     video={video}
-                    onClick={setSelectedVideo}
+                    onClick={open}
                     isSaved={savedIds.has(video.videoId)}
                     onToggleSave={toggleSave}
                   />
@@ -176,10 +177,12 @@ export default function Home() {
           <DownloadModal
             key={selectedVideo.videoId}
             video={selectedVideo}
-            onClose={() => setSelectedVideo(null)}
+            onClose={close}
             isSaved={savedIds.has(selectedVideo.videoId)}
             onToggleSave={toggleSave}
-            onSelectVideo={setSelectedVideo}
+            onSelectVideo={selectRelated}
+            onBack={goBack}
+            canGoBack={canGoBack}
           />
         )}
       </AnimatePresence>

@@ -8,6 +8,7 @@ import { DownloadModal } from "../components/download-modal";
 import { Header } from "../components/header";
 import { customFetch, useSavedVideos } from "@workspace/api-client-react";
 import type { Video } from "@workspace/api-client-react";
+import { useVideoModal } from "../hooks/use-video-modal";
 
 interface ChannelInfo {
   id: string;
@@ -20,8 +21,10 @@ export default function Channel() {
   const [channel, setChannel] = useState<ChannelInfo | null>(null);
   const [videos, setVideos] = useState<Video[]>([]);
   const [isLoading, setIsLoading] = useState(true);
+  const [isLoadingMore, setIsLoadingMore] = useState(false);
+  const [nextPageToken, setNextPageToken] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [selectedVideo, setSelectedVideo] = useState<Video | null>(null);
+  const { selectedVideo, open, selectRelated, goBack, close, canGoBack } = useVideoModal();
 
   const { savedIds, toggleSave } = useSavedVideos();
 
@@ -31,16 +34,32 @@ export default function Channel() {
     setError(null);
     setChannel(null);
     setVideos([]);
-    customFetch<{ channel: ChannelInfo; videos: Video[] }>(
+    setNextPageToken(null);
+    customFetch<{ channel: ChannelInfo; videos: Video[]; nextPageToken: string | null }>(
       `/api/channel-videos?channelId=${encodeURIComponent(channelId)}`,
     )
       .then((data) => {
         setChannel(data.channel);
         setVideos(data.videos);
+        setNextPageToken(data.nextPageToken ?? null);
       })
       .catch((err: any) => setError(err.message ?? "Couldn't load this channel"))
       .finally(() => setIsLoading(false));
   }, [channelId]);
+
+  const loadMore = () => {
+    if (!channelId || !nextPageToken || isLoadingMore) return;
+    setIsLoadingMore(true);
+    customFetch<{ channel: ChannelInfo; videos: Video[]; nextPageToken: string | null }>(
+      `/api/channel-videos?channelId=${encodeURIComponent(channelId)}&pageToken=${encodeURIComponent(nextPageToken)}`,
+    )
+      .then((data) => {
+        setVideos((prev) => [...prev, ...data.videos]);
+        setNextPageToken(data.nextPageToken ?? null);
+      })
+      .catch((err: any) => setError(err.message ?? "Couldn't load more videos"))
+      .finally(() => setIsLoadingMore(false));
+  };
 
   return (
     <div className="min-h-screen bg-background flex flex-col font-sans">
@@ -115,13 +134,25 @@ export default function Channel() {
               >
                 <VideoCard
                   video={video}
-                  onClick={setSelectedVideo}
+                  onClick={open}
                   isSaved={savedIds.has(video.videoId)}
                   onToggleSave={toggleSave}
                 />
               </motion.div>
             ))}
           </motion.div>
+        )}
+
+        {!isLoading && nextPageToken && (
+          <div className="flex justify-center mt-8">
+            <button
+              onClick={loadMore}
+              disabled={isLoadingMore}
+              className="px-5 py-2.5 rounded-xl border border-border text-text-muted hover:text-text-main hover:border-border-hover disabled:opacity-50 text-sm font-semibold transition-colors"
+            >
+              {isLoadingMore ? "Loading…" : "Load more"}
+            </button>
+          </div>
         )}
       </main>
 
@@ -130,10 +161,12 @@ export default function Channel() {
           <DownloadModal
             key={selectedVideo.videoId}
             video={selectedVideo}
-            onClose={() => setSelectedVideo(null)}
+            onClose={close}
             isSaved={savedIds.has(selectedVideo.videoId)}
             onToggleSave={toggleSave}
-            onSelectVideo={setSelectedVideo}
+            onSelectVideo={selectRelated}
+            onBack={goBack}
+            canGoBack={canGoBack}
           />
         )}
       </AnimatePresence>

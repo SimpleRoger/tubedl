@@ -1,4 +1,3 @@
-import { useState } from "react";
 import { Bookmark, AlertCircle } from "lucide-react";
 import { motion, AnimatePresence } from "framer-motion";
 import { VideoCard } from "../components/video-card";
@@ -6,10 +5,10 @@ import { VideoSkeleton } from "../components/video-skeleton";
 import { DownloadModal } from "../components/download-modal";
 import { Header } from "../components/header";
 import { useSavedVideos, useMp3Extraction } from "@workspace/api-client-react";
-import type { Video } from "@workspace/api-client-react";
+import { useVideoModal } from "../hooks/use-video-modal";
 
 export default function Saved() {
-  const [selectedVideo, setSelectedVideo] = useState<Video | null>(null);
+  const { selectedVideo, open, selectRelated, goBack, close, canGoBack } = useVideoModal();
   const { savedQuery, savedIds, toggleSave } = useSavedVideos();
   const { extracting, extractMp3 } = useMp3Extraction();
   const videos = savedQuery.data ?? [];
@@ -64,7 +63,7 @@ export default function Saved() {
               >
                 <VideoCard
                   video={video}
-                  onClick={setSelectedVideo}
+                  onClick={open}
                   isSaved={savedIds.has(video.videoId)}
                   onToggleSave={toggleSave}
                   mp3Ready={video.mp3Ready}
@@ -82,10 +81,12 @@ export default function Saved() {
           <DownloadModal
             key={selectedVideo.videoId}
             video={selectedVideo}
-            onClose={() => setSelectedVideo(null)}
+            onClose={close}
             isSaved={savedIds.has(selectedVideo.videoId)}
             onToggleSave={toggleSave}
-            onSelectVideo={setSelectedVideo}
+            onSelectVideo={selectRelated}
+            onBack={goBack}
+            canGoBack={canGoBack}
           />
         )}
       </AnimatePresence>
